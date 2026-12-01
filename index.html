@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>GAME BOY · SNAKE</title>
+<style>
+  :root{
+    --shell-hi:#f2efe3;
+    --shell:#e3e0cf;
+    --shell-lo:#c9c6b3;
+    --shell-edge:#a9a694;
+    --bezel:#4d4b58;
+    --bezel-lo:#35333f;
+    --btn-dark:#26262e;
+    --btn-text:#8d8d99;
+    --ab:#a03a63;
+    --ab-lo:#7c2a4b;
+    --lcd-bg:#9bbc0f;
+    --lcd-mid:#306230;
+    --lcd-dark:#0f380f;
+    --label:#5a5a4e;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    min-height:100%;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    padding:24px 12px 18px;
+    background:radial-gradient(circle at 50% 0%, #2c313a 0%, #171a20 62%);
+    font-family:"Courier New", Courier, monospace;
+    color:var(--label);
+    -webkit-tap-highlight-color:transparent;
+    user-select:none;
+  }
+  .console{
+    position:relative;
+    width:min(392px, 94vw);
+    padding:16px 17px 14px;
+    border-radius:12px 12px 58px 12px;
+    background:linear-gradient(158deg, var(--shell-hi) 0%, var(--shell) 40%, var(--shell-lo) 100%);
+    box-shadow:
+      inset 0 2px 0 rgba(255,255,255,.7),
+      inset 0 -3px 0 rgba(0,0,0,.10),
+      0 3px 0 var(--shell-edge),
+      0 26px 46px rgba(0,0,0,.55);
+    transform:translateZ(0);
+  }
+
+  /* ---------- brand ---------- */
+  .brand{
+    display:flex;
+    align-items:baseline;
+    gap:7px;
+    padding:0 2px 9px;
+  }
+  .brand .nintendo{
+    font-size:13px;
+    font-weight:700;
+    letter-spacing:.5px;
+    color:#4a4a3f;
+  }
+  .brand .gameboy{
+    font-size:13px;
+    font-weight:700;
+    font-style:italic;
+    letter-spacing:1.6px;
+    color:#3d3d34;
+  }
+  .brand .tm{
+    font-size:7px;
+    letter-spacing:0;
+    color:#6d6d60;
+    transform:translateY(-4px);
+  }
+
+  /* ---------- bezel ---------- */
+  .bezel{
+    background:linear-gradient(180deg, var(--bezel) 0%, var(--bezel-lo) 100%);
+    border-radius:9px 9px 30px 9px;
+    padding:9px 12px 14px;
+    box-shadow:
+      inset 0 2px 0 rgba(255,255,255,.14),
+      inset 0 -2px 6px rgba(0,0,0,.4),
+      0 2px 4px rgba(0,0,0,.28);
+  }
+  .bezel-top{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    padding:0 1px 7px;
+    font-size:8px;
+    letter-spacing:1.4px;
+    color:#b9b8c4;
+  }
+  .led-wrap{display:flex;align-items:center;gap:5px;}
+  .led{
+    width:7px;height:7px;border-radius:50%;
+    background:#c1352c;
+    box-shadow:0 0 6px rgba(220,60,50,.9);
+  }
+  .led-label{font-size:7px;letter-spacing:.6px;color:#8f8e9b;}
+  .screen-frame{
+    background:#0d150c;
+    border-radius:4px;
+    padding:5px;
+    box-shadow:inset 0 0 0 1px rgba(0,0,0,.65), inset 0 3px 8px rgba(0,0,0,.55);
+  }
+  canvas{
+    display:block;
+    width:100%;
+    height:auto;
+    aspect-ratio:400 / 360;
+    background:var(--lcd-bg);
+    image-rendering:pixelated;
+    image-rendering:crisp-edges;
+    border-radius:2px;
+  }
+
+  /* ---------- controls ---------- */
+  .controls{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    padding:18px 6px 2px;
+  }
+
+  /* d-pad */
+  .dpad{
+    display:grid;
+    grid-template-columns:repeat(3, 32px);
+    grid-template-rows:repeat(3, 32px);
+    filter:drop-shadow(0 2px 0 rgba(0,0,0,.18));
+  }
+  .dpad button,
+  .dpad .hub{
+    border:none;
+    padding:0;
+    background:var(--btn-dark);
+    color:var(--btn-text);
+    font-family:inherit;
+    font-size:9px;
+    line-height:1;
+    cursor:pointer;
+    transition:background .06s linear, transform .06s linear;
+  }
+  .dpad button:focus-visible{outline:2px solid #8a8a96;outline-offset:2px;}
+  #btn-up{grid-area:1/2;border-radius:5px 5px 0 0;}
+  #btn-left{grid-area:2/1;border-radius:5px 0 0 5px;}
+  .dpad .hub{grid-area:2/2;position:relative;}
+  .dpad .hub::after{
+    content:"";
+    position:absolute;inset:9px;
+    border-radius:50%;
+    background:rgba(0,0,0,.28);
+  }
+  #btn-right{grid-area:2/3;border-radius:0 5px 5px 0;}
+  #btn-down{grid-area:3/2;border-radius:0 0 5px 5px;}
+  .dpad button.is-down{background:#151519;transform:translateY(1px);}
+
+  /* a / b */
+  .ab{
+    display:flex;
+    align-items:center;
+    gap:14px;
+    transform:rotate(-22deg);
+    padding-right:2px;
+  }
+  .ab .slot{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:6px;
+  }
+  .ab button{
+    width:42px;height:42px;
+    border-radius:50%;
+    border:none;
+    background:radial-gradient(circle at 34% 28%, #b04a73, var(--ab) 58%, var(--ab-lo));
+    color:rgba(255,255,255,.35);
+    font-family:inherit;
+    font-size:11px;
+    font-weight:700;
+    cursor:pointer;
+    box-shadow:0 3px 0 var(--ab-lo), inset 0 -2px 3px rgba(0,0,0,.28);
+    transition:transform .06s linear, box-shadow .06s linear;
+  }
+  .ab button.is-down{transform:translateY(2px);box-shadow:0 1px 0 var(--ab-lo);}
+  .ab .cap{
+    font-size:9px;
+    letter-spacing:1px;
+    color:#6b6a5d;
+    transform:rotate(22deg);
+  }
+
+  /* start / select */
+  .start-select{
+    display:flex;
+    justify-content:center;
+    gap:20px;
+    padding:16px 0 4px;
+  }
+  .start-select .slot{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:5px;
+  }
+  .start-select button{
+    width:50px;height:12px;
+    border:none;
+    border-radius:8px;
+    background:linear-gradient(180deg,#7b7987,#575564);
+    color:transparent;
+    cursor:pointer;
+    box-shadow:0 2px 0 #3f3d4a, inset 0 1px 0 rgba(255,255,255,.22);
+    transform:rotate(-22deg);
+    transition:transform .06s linear, box-shadow .06s linear;
+  }
+  .start-select button.is-down{transform:rotate(-22deg) translateY(2px);box-shadow:0 0 0 #3f3d4a;}
+  .start-select .cap{
+    font-size:9px;
+    letter-spacing:1.2px;
+    color:#6b6a5d;
+    transform:rotate(-22deg);
+  }
+
+  /* speaker */
+  .speaker{
+    position:absolute;
+    right:22px;
+    bottom:18px;
+    display:flex;
+    gap:5px;
+    transform:rotate(-24deg);
+  }
+  .speaker span{
+    display:block;
+    width:4px;
+    height:34px;
+    border-radius:2px;
+    background:#b7b4a1;
+    box-shadow:inset 0 1px 1px rgba(0,0,0,.25);
+  }
+
+  /* 音量滚轮（机身左侧） */
+  .volume{
+    position:absolute;
+    left:-8px;
+    top:104px;
+    width:18px;
+    height:56px;
+    padding:0;
+    border:none;
+    border-radius:8px 3px 3px 8px;
+    background:linear-gradient(90deg,#b3b09d 0%, #e6e3d2 42%, #c9c6b3 74%, #a9a694 100%);
+    box-shadow:0 2px 4px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.55);
+    cursor:pointer;
+  }
+  .volume::before{
+    content:"";
+    position:absolute;
+    inset:9px 6px;
+    border-radius:2px;
+    background:repeating-linear-gradient(180deg, rgba(90,90,78,.55) 0 2px, rgba(0,0,0,0) 2px 7px);
+  }
+  .volume::after{
+    content:"";
+    position:absolute;
+    left:50%;
+    top:50%;
+    width:2px;
+    height:26px;
+    margin:-13px 0 0 -1px;
+    background:#9c3457;
+    border-radius:1px;
+    opacity:0;
+    transform:rotate(-36deg);
+  }
+  .volume .notch{
+    position:absolute;
+    left:50%;
+    width:4px;
+    height:4px;
+    margin-left:-2px;
+    background:#55554a;
+    border-radius:1px;
+    box-shadow:0 0 0 1px rgba(255,255,255,.45);
+  }
+  .volume[data-mode="all"] .notch{top:8px;}
+  .volume[data-mode="sfx"] .notch{top:26px;}
+  .volume[data-mode="off"] .notch{top:44px;}
+  .volume[data-mode="off"]::after{opacity:1;}
+  .volume[data-mode="off"]{filter:brightness(.96);}
+  .volume:focus-visible{outline:2px solid #8a8a96;outline-offset:3px;}
+
+  .hint{
+    margin:16px 0 0;
+    font-size:11px;
+    letter-spacing:.6px;
+    text-align:center;
+    color:#7f8490;
+  }
+  .hint b{color:#a7adba;font-weight:700;}
+
+  @media (max-width:380px){
+    .console{padding:14px 13px 12px;}
+    .controls{padding-top:14px;}
+    .ab button{width:38px;height:38px;}
+    .speaker{display:none;}
+  }
+</style>
+</head>
+<body>
+
+<div class="console">
+  <button class="volume" id="btn-sound" data-mode="all" aria-label="声音全开，点击切换" title="SOUND: ALL">
+    <span class="notch"></span>
+  </button>
+  <div class="brand">
+    <span class="nintendo">Nintendo</span>
+    <span class="gameboy">GAME BOY</span>
+    <span class="tm">TM</span>
+  </div>
+
+  <div class="bezel">
+    <div class="bezel-top">
+      <span class="led-wrap">
+        <span class="led"></span>
+        <span class="led-label">POWER</span>
+      </span>
+      <span>DOT MATRIX WITH STEREO SOUND</span>
+    </div>
+    <div class="screen-frame">
+      <canvas id="game" width="400" height="360" aria-label="贪吃蛇游戏屏幕"></canvas>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="dpad">
+      <button id="btn-up" aria-label="上">▲</button>
+      <button id="btn-left" aria-label="左">◀</button>
+      <div class="hub"></div>
+      <button id="btn-right" aria-label="右">▶</button>
+      <button id="btn-down" aria-label="下">▼</button>
+    </div>
+    <div class="ab">
+      <div class="slot">
+        <button id="btn-b" aria-label="B 重开">B</button>
+        <span class="cap">B</span>
+      </div>
+      <div class="slot">
+        <button id="btn-a" aria-label="A 开始或暂停">A</button>
+        <span class="cap">A</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="start-select">
+    <div class="slot">
+      <button id="btn-select" aria-label="SELECT 重开">SELECT</button>
+      <span class="cap">SELECT</span>
+    </div>
+    <div class="slot">
+      <button id="btn-start" aria-label="START 开始或暂停">START</button>
+      <span class="cap">START</span>
+    </div>
+  </div>
+
+  <div class="speaker" aria-hidden="true">
+    <span></span><span></span><span></span><span></span><span></span><span></span>
+  </div>
+</div>
+
+<p class="hint"><b>↑ ↓ ← →</b> / <b>WASD</b> 移动 · <b>SPACE</b> 开始 / 暂停 · <b>R</b> 重开 · <b>M</b> 声音切换</p>
+
+<script>
+(function () {
+  'use strict';
+
+  var canvas = document.getElementById('game');
+  var ctx = canvas.getContext('2d');
+
+  var COLS = 20;
+  var ROWS = 16;
+  var CELL = 20;
+  var HUD = 40;
+  var W = COLS * CELL;              // 400
+  var H = HUD + ROWS * CELL;        // 360
+
+  var BG = '#9bbc0f';
+  var LIGHT = '#8bac0f';
+  var MID = '#306230';
+  var DARK = '#0f380f';
+
+  var BEST_KEY = 'gb-snake-best';
+
+  /* 屏幕底纹（8x8 点阵，只创建一次） */
+  var texCanvas = document.createElement('canvas');
+  texCanvas.width = 8;
+  texCanvas.height = 8;
+  var texCtx = texCanvas.getContext('2d');
+  texCtx.fillStyle = LIGHT;
+  texCtx.fillRect(0, 0, 2, 2);
+  var texture = ctx.createPattern(texCanvas, 'repeat');
+
+  var snake, dir, queue, food, score, state, acc, interval, overTitle, bestAtStart;
+  var best = loadBest();
+  var prevTime = 0;
+
+  /* ---------------- 存储 ---------------- */
+
+  function loadBest() {
+    try {
+      var v = parseInt(window.localStorage.getItem(BEST_KEY), 10);
+      return isNaN(v) || v < 0 ? 0 : v;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function saveBest() {
+    try {
+      window.localStorage.setItem(BEST_KEY, String(best));
+    } catch (e) { /* 隐私模式下忽略 */ }
+  }
+
+  /* ---------------- 音效（Web Audio 合成，无外部资源） ---------------- */
+
+  var SOUND_KEY = 'gb-snake-sound';
+  var VOLUME = 0.22;       // 主音量
+  var MUSIC_LEVEL = 0.5;   // 音乐总线相对电平
+  var PULSE_DUTY = 0.25;   // DMG 风格 25% 占空比脉冲波
+
+  var audioCtx = null;
+  var masterGain = null;
+  var musicGain = null;
+  var pulseWave = null;
+  var noiseBuffer = null;
+  var soundMode = loadSoundMode();   // all | sfx | off
+
+  function loadSoundMode() {
+    try {
+      var v = window.localStorage.getItem(SOUND_KEY);
+      if (v === 'all' || v === 'sfx' || v === 'off') return v;
+      // 兼容旧版本的静音标记
+      if (window.localStorage.getItem('gb-snake-muted') === '1') return 'off';
+    } catch (e) { /* 忽略 */ }
+    return 'all';
+  }
+
+  function saveSoundMode() {
+    try {
+      window.localStorage.setItem(SOUND_KEY, soundMode);
+    } catch (e) { /* 忽略 */ }
+  }
+
+  function sfxOn() {
+    return soundMode !== 'off';
+  }
+
+  // 必须在用户手势里首次调用（自动播放策略）
+  function ensureAudio() {
+    if (!audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      try {
+        audioCtx = new AC();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = soundMode === 'off' ? 0 : VOLUME;
+        masterGain.connect(audioCtx.destination);
+
+        musicGain = audioCtx.createGain();
+        musicGain.gain.value = 0;
+        musicGain.connect(masterGain);
+
+        var n = 32;
+        var real = new Float32Array(n);
+        var imag = new Float32Array(n);
+        for (var k = 1; k < n; k++) {
+          real[k] = (2 / (k * Math.PI)) * Math.sin(k * Math.PI * PULSE_DUTY);
+        }
+        pulseWave = audioCtx.createPeriodicWave(real, imag);
+      } catch (e) {
+        audioCtx = null;
+        return null;
+      }
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+
+  function tone(freq, dur, opt) {
+    opt = opt || {};
+    var ac = ensureAudio();
+    if (!ac || !sfxOn()) return;
+    var t0 = opt.at != null ? opt.at : ac.currentTime + (opt.delay || 0);
+    var osc = ac.createOscillator();
+    var g = ac.createGain();
+    if (opt.wave === 'sine') osc.type = 'sine';
+    else if (pulseWave) osc.setPeriodicWave(pulseWave);
+    else osc.type = 'square';
+    osc.frequency.setValueAtTime(freq, t0);
+    if (opt.to) osc.frequency.exponentialRampToValueAtTime(Math.max(20, opt.to), t0 + dur);
+    var vol = opt.gain == null ? 0.5 : opt.gain;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g);
+    g.connect(opt.bus || masterGain);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.02);
+  }
+
+  function burst(dur, opt) {
+    opt = opt || {};
+    var ac = ensureAudio();
+    if (!ac || !sfxOn()) return;
+    if (!noiseBuffer) {
+      var len = Math.floor(ac.sampleRate);
+      noiseBuffer = ac.createBuffer(1, len, ac.sampleRate);
+      var data = noiseBuffer.getChannelData(0);
+      for (var i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    }
+    var t0 = opt.at != null ? opt.at : ac.currentTime + (opt.delay || 0);
+    var src = ac.createBufferSource();
+    var filter = ac.createBiquadFilter();
+    var g = ac.createGain();
+    src.buffer = noiseBuffer;
+    filter.type = opt.kind === 'high' ? 'highpass' : 'lowpass';
+    filter.frequency.setValueAtTime(opt.from || 1800, t0);
+    filter.frequency.exponentialRampToValueAtTime(opt.to || 120, t0 + dur);
+    g.gain.setValueAtTime(opt.gain == null ? 0.4 : opt.gain, t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(opt.bus || masterGain);
+    src.start(t0);
+    src.stop(t0 + dur + 0.02);
+  }
+
+  var sfx = {
+    start: function (delay) {
+      var d = delay || 0;
+      tone(523.25, 0.09, { gain: 0.45, delay: d });
+      tone(659.25, 0.09, { gain: 0.45, delay: d + 0.09 });
+      tone(783.99, 0.22, { gain: 0.5, delay: d + 0.18 });
+    },
+    pause: function () {
+      tone(392, 0.07, { gain: 0.4 });
+      tone(261.63, 0.12, { gain: 0.4, delay: 0.07 });
+    },
+    eat: function (level) {
+      var base = 880 * Math.pow(2, Math.min(level, 10) * 0.03);
+      tone(base, 0.05, { gain: 0.5 });
+      tone(base * 1.5, 0.08, { gain: 0.4, delay: 0.055 });
+    },
+    die: function () {
+      tone(392, 0.5, { gain: 0.5, to: 98 });
+      burst(0.4, { gain: 0.3, from: 2400, to: 120 });
+    },
+    high: function (delay) {
+      var d = delay || 0;
+      tone(523.25, 0.12, { gain: 0.45, delay: d });
+      tone(659.25, 0.12, { gain: 0.45, delay: d + 0.13 });
+      tone(783.99, 0.12, { gain: 0.45, delay: d + 0.26 });
+      tone(1046.5, 0.3, { gain: 0.5, delay: d + 0.39 });
+    },
+    click: function (delay) {
+      tone(1046.5, 0.02, { gain: 0.35, delay: delay || 0 });
+    }
+  };
+
+  // 快速压低音量，清掉上一次死亡音的尾巴
+  function duckAudio() {
+    if (!audioCtx || !masterGain) return;
+    var t = audioCtx.currentTime;
+    var target = soundMode === 'off' ? 0.0001 : VOLUME;
+    masterGain.gain.cancelScheduledValues(t);
+    masterGain.gain.setValueAtTime(masterGain.gain.value, t);
+    masterGain.gain.linearRampToValueAtTime(0.0001, t + 0.04);
+    masterGain.gain.linearRampToValueAtTime(target, t + 0.22);
+  }
+
+  function applySoundMode() {
+    var wheel = document.getElementById('btn-sound');
+    if (wheel) {
+      wheel.setAttribute('data-mode', soundMode);
+      wheel.setAttribute('title',
+        soundMode === 'all' ? 'SOUND: ALL' :
+        soundMode === 'sfx' ? 'SOUND: SFX ONLY' : 'SOUND: OFF');
+      wheel.setAttribute('aria-label',
+        soundMode === 'all' ? '声音全开，点击切换' :
+        soundMode === 'sfx' ? '仅音效，点击切换' : '静音，点击切换');
+    }
+    if (audioCtx && masterGain) {
+      var t = audioCtx.currentTime;
+      masterGain.gain.cancelScheduledValues(t);
+      masterGain.gain.setValueAtTime(masterGain.gain.value, t);
+      masterGain.gain.linearRampToValueAtTime(soundMode === 'off' ? 0.0001 : VOLUME, t + 0.05);
+    }
+  }
+
+  // 全开 → 仅音效 → 静音 → 全开
+  function cycleSound() {
+    var prev = soundMode;
+    if (prev === 'all') {
+      sfx.click();
+      soundMode = 'sfx';
+    } else if (prev === 'sfx') {
+      sfx.click();
+      soundMode = 'off';
+    } else {
+      soundMode = 'all';
+    }
+    saveSoundMode();
+    applySoundMode();
+
+    if (state === 'running') {
+      if (soundMode === 'all') startMusic();
+      else stopMusic(false);
+    }
+    // 从静音切回来时，等主增益爬起来再给一声反馈
+    if (prev === 'off') sfx.click(0.08);
+  }
+
+  /* ---------------- 背景音乐（112 BPM · A 小调 · 8 小节循环） ---------------- */
+
+  var BPM = 112;
+  var STEP_DUR = 60 / BPM / 4;      // 十六分音符时长
+  var LOOP_STEPS = 8 * 16;
+
+  var musicPlaying = false;
+  var musicStep = 0;
+  var nextNoteTime = 0;
+  var musicTimer = null;
+
+  var BASS = [45, 41, 48, 43, 45, 41, 43, 40];
+  var ARP = [
+    [69, 72, 76], [65, 69, 72], [72, 76, 79], [67, 71, 74],
+    [69, 72, 76], [65, 69, 72], [67, 71, 74], [64, 67, 71]
+  ];
+  // 每小节：[起始十六分位置, MIDI 音高, 时值(十六分)]
+  var MELODY = [
+    [[0, 69, 2], [2, 72, 2], [4, 74, 2], [6, 76, 2], [8, 76, 4], [12, 74, 2], [14, 72, 2]],
+    [[0, 69, 2], [2, 72, 2], [4, 74, 2], [6, 76, 2], [8, 74, 4], [12, 72, 2], [14, 69, 2]],
+    [[0, 72, 2], [2, 76, 2], [4, 79, 2], [6, 76, 2], [8, 79, 4], [12, 76, 2], [14, 74, 2]],
+    [[0, 74, 2], [2, 71, 2], [4, 74, 2], [6, 76, 2], [8, 74, 4], [12, 71, 2], [14, 74, 2]],
+    [[0, 76, 2], [2, 79, 2], [4, 76, 2], [6, 74, 2], [8, 76, 4], [12, 79, 2], [14, 76, 2]],
+    [[0, 72, 2], [2, 77, 2], [4, 76, 2], [6, 72, 2], [8, 69, 4], [12, 72, 2], [14, 74, 2]],
+    [[0, 74, 2], [2, 79, 2], [4, 74, 2], [6, 71, 2], [8, 74, 4], [10, 76, 2], [12, 74, 4]],
+    [[0, 71, 2], [2, 76, 2], [4, 74, 2], [6, 71, 2], [8, 71, 2], [10, 74, 2], [12, 76, 4]]
+  ];
+
+  function mtof(m) {
+    return 440 * Math.pow(2, (m - 69) / 12);
+  }
+
+  // 强度跟着吃了多少：L1 贝斯+旋律，L2 加琶音+镲，L3 加底鼓+八分镲
+  function intensity() {
+    if (score >= 100) return 3;
+    if (score >= 50) return 2;
+    return 1;
+  }
+
+  function scheduleStep(step, t) {
+    var bar = (step / 16) | 0;
+    var s = step % 16;
+    var lvl = intensity();
+
+    // 贝斯：四分音符，二、四拍跳高八度
+    if (s % 4 === 0) {
+      var oct = (s === 4 || s === 12) ? 12 : 0;
+      tone(mtof(BASS[bar] + oct), STEP_DUR * 3, { gain: 0.3, at: t, bus: musicGain });
+    }
+
+    // 主旋律
+    var notes = MELODY[bar];
+    for (var i = 0; i < notes.length; i++) {
+      if (notes[i][0] === s) {
+        tone(mtof(notes[i][1]), STEP_DUR * notes[i][2] * 0.92, { gain: 0.34, at: t, bus: musicGain });
+      }
+    }
+
+    // 琶音（L2 起）
+    if (lvl >= 2 && s % 2 === 0) {
+      var chord = ARP[bar];
+      var idx = [0, 1, 2, 1][(s / 2) % 4];
+      tone(mtof(chord[idx]), STEP_DUR * 0.9, { gain: 0.09, at: t, bus: musicGain });
+    }
+
+    // 闭镲（L2 打在四拍，L3 打八分）
+    if (lvl >= 3 && s % 2 === 0) {
+      burst(0.014, { gain: 0.12, from: 9000, to: 7000, kind: 'high', at: t, bus: musicGain });
+    } else if (lvl === 2 && (s === 2 || s === 6 || s === 10 || s === 14)) {
+      burst(0.018, { gain: 0.2, from: 9000, to: 7000, kind: 'high', at: t, bus: musicGain });
+    }
+
+    // 底鼓（L3）
+    if (lvl >= 3 && (s === 0 || s === 8)) {
+      tone(110, 0.09, { gain: 0.32, to: 45, wave: 'sine', at: t, bus: musicGain });
+    }
+  }
+
+  // 前瞻式调度：25ms 轮询，把未来 120ms 的音符精确排进音频时钟
+  function musicTick() {
+    if (!musicPlaying || !audioCtx) return;
+    var ahead = audioCtx.currentTime + 0.12;
+    var guard = 0;
+    while (nextNoteTime < ahead && guard < 64) {
+      scheduleStep(musicStep, nextNoteTime);
+      nextNoteTime += STEP_DUR;
+      musicStep = (musicStep + 1) % LOOP_STEPS;
+      guard++;
+    }
+  }
+
+  function startMusic() {
+    if (soundMode !== 'all') return;
+    var ac = ensureAudio();
+    if (!ac || !musicGain || musicPlaying) return;
+    musicPlaying = true;
+    musicStep = 0;
+    // 留出 0.3s 空档，让开局/继续的那串提示音先响完
+    nextNoteTime = ac.currentTime + 0.3;
+    var t = ac.currentTime;
+    musicGain.gain.cancelScheduledValues(t);
+    musicGain.gain.setValueAtTime(0.0001, t);
+    musicGain.gain.linearRampToValueAtTime(MUSIC_LEVEL, t + 0.15);
+    musicTick();
+    musicTimer = window.setInterval(musicTick, 25);
+  }
+
+  function stopMusic(immediate) {
+    musicPlaying = false;
+    if (musicTimer) {
+      window.clearInterval(musicTimer);
+      musicTimer = null;
+    }
+    if (audioCtx && musicGain) {
+      var t = audioCtx.currentTime;
+      musicGain.gain.cancelScheduledValues(t);
+      musicGain.gain.setValueAtTime(musicGain.gain.value, t);
+      musicGain.gain.linearRampToValueAtTime(0.0001, t + (immediate ? 0.02 : 0.12));
+    }
+  }
+
+  /* ---------------- 游戏状态 ---------------- */
+
+  function reset() {
+    stopMusic(true);
+    duckAudio();
+    snake = [
+      { x: 8, y: 8 },
+      { x: 7, y: 8 },
+      { x: 6, y: 8 },
+      { x: 5, y: 8 }
+    ];
+    dir = { x: 1, y: 0 };
+    queue = [];
+    score = 0;
+    acc = 0;
+    interval = 150;
+    overTitle = 'GAME OVER';
+    bestAtStart = best;
+    food = spawnFood();
+    state = 'ready';
+  }
+
+  function spawnFood() {
+    var free = [];
+    var y, x, i, hit;
+    for (y = 0; y < ROWS; y++) {
+      for (x = 0; x < COLS; x++) {
+        hit = false;
+        for (i = 0; i < snake.length; i++) {
+          if (snake[i].x === x && snake[i].y === y) { hit = true; break; }
+        }
+        if (!hit) free.push({ x: x, y: y });
+      }
+    }
+    if (!free.length) return null;
+    return free[Math.floor(Math.random() * free.length)];
+  }
+
+  function startGame() {
+    if (state === 'over' || state === 'ready') {
+      var wasOver = state === 'over';
+      if (wasOver) reset();
+      state = 'running';
+      acc = 0;
+      // 从死亡界面重开时，reset 会把尾音压掉，开局音稍晚一点进
+      sfx.start(wasOver ? 0.2 : 0);
+      startMusic();
+    }
+  }
+
+  function toggleStart() {
+    if (state === 'running') {
+      state = 'paused';
+      stopMusic(false);
+      sfx.pause();
+    } else if (state === 'paused') {
+      state = 'running';
+      acc = 0;
+      sfx.start();
+      startMusic();
+    } else {
+      startGame();
+    }
+  }
+
+  function restart() {
+    reset();
+  }
+
+  function setDirection(nx, ny) {
+    if (state !== 'running') return;
+    var last = queue.length ? queue[queue.length - 1] : dir;
+    if (nx === -last.x && ny === -last.y) return;   // 不能反向
+    if (nx === last.x && ny === last.y) return;     // 重复方向不入队
+    if (queue.length < 2) queue.push({ x: nx, y: ny });
+  }
+
+  function gameOver() {
+    state = 'over';
+    overTitle = 'GAME OVER';
+    var broken = score > bestAtStart;
+    if (score > best) {
+      best = score;
+      saveBest();
+    }
+    stopMusic(true);
+    sfx.die();
+    if (broken) sfx.high(0.55);
+  }
+
+  function step() {
+    if (queue.length) dir = queue.shift();
+
+    var head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+
+    // 撞墙
+    if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS) {
+      gameOver();
+      return;
+    }
+
+    var willGrow = !!food && head.x === food.x && head.y === food.y;
+    // 撞自己（不吃食物时尾巴会移开，所以末节不参与判定）
+    var limit = willGrow ? snake.length : snake.length - 1;
+    for (var i = 0; i < limit; i++) {
+      if (snake[i].x === head.x && snake[i].y === head.y) {
+        gameOver();
+        return;
+      }
+    }
+
+    snake.unshift(head);
+
+    if (willGrow) {
+      score += 10;
+      sfx.eat(Math.max(0, snake.length - 5));
+      if (score > best) {
+        best = score;
+        saveBest();
+      }
+      interval = Math.max(70, 150 - (snake.length - 4) * 5);
+      food = spawnFood();
+      if (!food) {
+        state = 'over';
+        overTitle = 'PERFECT!';
+        stopMusic(true);
+        sfx.high(0);
+      }
+    } else {
+      snake.pop();
+    }
+  }
+
+  /* ---------------- 绘制 ---------------- */
+
+  function pad4(n) {
+    var s = String(n);
+    while (s.length < 4) s = '0' + s;
+    return s;
+  }
+
+  function drawHUD() {
+    ctx.fillStyle = DARK;
+    ctx.textBaseline = 'middle';
+    ctx.font = "bold 19px 'Courier New', Courier, monospace";
+    ctx.textAlign = 'left';
+    ctx.fillText('SCORE ' + pad4(score), 10, HUD / 2);
+    ctx.textAlign = 'right';
+    ctx.fillText('HI ' + pad4(best), W - 10, HUD / 2);
+    ctx.textAlign = 'left';
+  }
+
+  function drawSnake() {
+    var i, s, px, py;
+    for (i = snake.length - 1; i >= 0; i--) {
+      s = snake[i];
+      px = s.x * CELL;
+      py = HUD + s.y * CELL;
+      ctx.fillStyle = DARK;
+      ctx.fillRect(px + 1, py + 1, CELL - 2, CELL - 2);
+    }
+
+    // 头部眼睛
+    var h = snake[0];
+    var hx = h.x * CELL;
+    var hy = HUD + h.y * CELL;
+    var eyes;
+    if (dir.x === 1) {
+      eyes = [[13, 4], [13, 12]];
+    } else if (dir.x === -1) {
+      eyes = [[3, 4], [3, 12]];
+    } else if (dir.y === -1) {
+      eyes = [[4, 3], [12, 3]];
+    } else {
+      eyes = [[4, 13], [12, 13]];
+    }
+    ctx.fillStyle = BG;
+    for (i = 0; i < eyes.length; i++) {
+      ctx.fillRect(hx + eyes[i][0], hy + eyes[i][1], 4, 4);
+    }
+  }
+
+  function drawFood() {
+    if (!food) return;
+    var px = food.x * CELL;
+    var py = HUD + food.y * CELL;
+    ctx.fillStyle = DARK;
+    ctx.fillRect(px + 7, py + 4, 2, 4);      // 果柄
+    ctx.fillRect(px + 4, py + 7, 12, 9);     // 果身
+    ctx.fillRect(px + 6, py + 6, 8, 1);
+    ctx.fillRect(px + 6, py + 16, 8, 1);
+    ctx.fillStyle = BG;
+    ctx.fillRect(px + 6, py + 9, 3, 3);      // 高光
+  }
+
+  function drawOverlay(now) {
+    var title, lines, i;
+    if (state === 'running') return;
+
+    if (state === 'ready') {
+      title = 'SNAKE';
+      lines = ['ARROWS / WASD TO MOVE', 'PRESS START OR SPACE'];
+    } else if (state === 'paused') {
+      title = 'PAUSED';
+      lines = ['SCORE ' + pad4(score), 'PRESS START TO RESUME'];
+    } else {
+      title = overTitle;
+      lines = ['SCORE ' + pad4(score) + '   HI ' + pad4(best), 'SELECT / R TO RESTART'];
+    }
+
+    var playTop = HUD;
+    var playH = H - HUD;
+    var bw = 300;
+    var bh = 128;
+    var bx = (W - bw) / 2;
+    var by = playTop + (playH - bh) / 2;
+
+    ctx.fillStyle = 'rgba(155,188,15,0.74)';
+    ctx.fillRect(0, playTop, W, playH);
+
+    ctx.fillStyle = BG;
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.strokeStyle = DARK;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(bx + 2, by + 2, bw - 4, bh - 4);
+
+    ctx.fillStyle = DARK;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    ctx.font = "bold 30px 'Courier New', Courier, monospace";
+    ctx.fillText(title, W / 2, by + 40);
+
+    ctx.font = "bold 14px 'Courier New', Courier, monospace";
+    var last = lines.length - 1;
+    var blinkOn = Math.floor(now / 520) % 2 === 0;
+    for (i = 0; i < lines.length; i++) {
+      if (i === last && !blinkOn) continue;
+      ctx.fillText(lines[i], W / 2, by + 76 + i * 22);
+    }
+
+    ctx.textAlign = 'left';
+  }
+
+  function render(now) {
+    ctx.fillStyle = BG;
+    ctx.fillRect(0, 0, W, H);
+
+    // 屏点阵底纹
+    ctx.fillStyle = texture;
+    ctx.fillRect(0, HUD, W, H - HUD);
+
+    drawFood();
+    drawSnake();
+
+    // 分隔线
+    ctx.fillStyle = DARK;
+    ctx.fillRect(0, HUD - 2, W, 2);
+
+    drawHUD();
+    drawOverlay(now);
+  }
+
+  /* ---------------- 主循环 ---------------- */
+
+  function frame(now) {
+    if (!prevTime) prevTime = now;
+    var dt = now - prevTime;
+    prevTime = now;
+    if (dt > 100) dt = 100;
+
+    if (state === 'running') {
+      acc += dt;
+      while (acc >= interval) {
+        acc -= interval;
+        step();
+        if (state !== 'running') { acc = 0; break; }
+      }
+    }
+
+    render(now);
+    window.requestAnimationFrame(frame);
+  }
+
+  /* ---------------- 输入 ---------------- */
+
+  var KEYMAP = {
+    ArrowUp: [0, -1],
+    ArrowDown: [0, 1],
+    ArrowLeft: [-1, 0],
+    ArrowRight: [1, 0],
+    KeyW: [0, -1],
+    KeyS: [0, 1],
+    KeyA: [-1, 0],
+    KeyD: [1, 0]
+  };
+
+  var FLASH_MAP = {
+    ArrowUp: 'btn-up',
+    ArrowDown: 'btn-down',
+    ArrowLeft: 'btn-left',
+    ArrowRight: 'btn-right',
+    KeyW: 'btn-up',
+    KeyS: 'btn-down',
+    KeyA: 'btn-left',
+    KeyD: 'btn-right',
+    Space: 'btn-start',
+    Enter: 'btn-start',
+    KeyR: 'btn-select'
+  };
+
+  function flash(id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.classList.add('is-down');
+    window.setTimeout(function () { el.classList.remove('is-down'); }, 110);
+  }
+
+  document.addEventListener('keydown', function (e) {
+    var move = KEYMAP[e.code];
+
+    if (move) {
+      e.preventDefault();
+      if (state === 'ready') startGame();
+      setDirection(move[0], move[1]);
+      flash(FLASH_MAP[e.code]);
+      return;
+    }
+
+    if (e.code === 'Space' || e.code === 'Enter') {
+      e.preventDefault();
+      toggleStart();
+      flash('btn-start');
+      return;
+    }
+
+    if (e.code === 'KeyM') {
+      e.preventDefault();
+      cycleSound();
+      return;
+    }
+
+    if (e.code === 'KeyR') {
+      e.preventDefault();
+      restart();
+      flash('btn-select');
+    }
+  }, { passive: false });
+
+  function bindButton(id, handler) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      handler();
+    });
+  }
+
+  bindButton('btn-up', function () { if (state === 'ready') startGame(); setDirection(0, -1); });
+  bindButton('btn-down', function () { if (state === 'ready') startGame(); setDirection(0, 1); });
+  bindButton('btn-left', function () { if (state === 'ready') startGame(); setDirection(-1, 0); });
+  bindButton('btn-right', function () { if (state === 'ready') startGame(); setDirection(1, 0); });
+  bindButton('btn-start', toggleStart);
+  bindButton('btn-a', toggleStart);
+  bindButton('btn-select', restart);
+  bindButton('btn-b', restart);
+
+  window.addEventListener('blur', function () {
+    if (state === 'running') state = 'paused';
+    stopMusic(true);
+    if (audioCtx && audioCtx.state === 'running') audioCtx.suspend();
+  });
+
+  var soundBtn = document.getElementById('btn-sound');
+  if (soundBtn) {
+    soundBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+      cycleSound();
+    });
+  }
+  applySoundMode();
+
+  /* ---------------- 启动 ---------------- */
+
+  reset();
+  window.requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
